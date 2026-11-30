@@ -135,7 +135,9 @@ podman run -d -p 8080:80 --name web nginx:alpine
 
 \evidencia{E3}{\texttt{podman ps} y \texttt{podman logs web}}{0,2}
 
-\captura{e3-ps-logs.png}{E3. El contenedor \texttt{web} en ejecución con el puerto \texttt{0.0.0.0:8080->80/tcp}, y los registros de nginx con las peticiones del navegador.}
+\captura{e3-a-ps.png}{E3 (a). \texttt{podman run} descarga \texttt{docker.io/library/nginx:alpine}, y \texttt{podman ps} muestra el contenedor \texttt{web} en ejecución con el puerto \texttt{0.0.0.0:8080->80/tcp}; abajo empieza \texttt{podman logs web}.}
+
+\captura{e3-b-logs.png}{E3 (b). El final de \texttt{podman logs web}: nginx arranca sus procesos y registra las peticiones del navegador, \texttt{GET /} con \texttt{200} la primera vez y \texttt{304} en las recargas.}
 
 \evidencia{E4}{La página modificada y la original después de recrear el contenedor}{0,2}
 
@@ -172,15 +174,17 @@ podman run -d -p 8080:8080 --name api -e JWT_SECRET=<valor-de-prueba> prestamos-
 curl -i http://localhost:8080/api/v1/salud
 \end{lstlisting}
 
-\captura{e7-a-build.png}{E7 (a). El final de \texttt{podman build}: \texttt{BUILD SUCCESS} de Maven en la etapa 1 y la etapa 2 con el JRE.}
+\captura{e7-a-build.png}{E7 (a). El final de \texttt{podman build}: \texttt{BUILD SUCCESS} de Maven en la etapa 1, tras 2:46~min, y los siete pasos de la etapa 2 con el JRE, hasta \texttt{Successfully tagged localhost/prestamos-api:0.8.0}.}
 
-\captura{e7-b-salud.png}{E7 (b). \texttt{podman ps} con el contenedor \texttt{api} y \texttt{curl -i} con \texttt{HTTP/1.1 200} y \texttt{\{"estado":"ok"\}}.}
+La advertencia \texttt{useradd warning: app's uid 1001 is greater than SYS\_UID\_MAX 999} es inofensiva. \texttt{-{}-system} indica que \texttt{app} es una cuenta de servicio, sin directorio personal ni inicio de sesión, y en Ubuntu esas cuentas suelen tener UID menor que 1000; el enunciado fija el UID 1001 de forma explícita, y \texttt{useradd} solo avisa que está fuera del rango habitual.
+
+\captura{e7-b-salud.png}{E7 (b). \texttt{podman run} con un \texttt{JWT\_SECRET} de prueba, \texttt{podman ps} con el contenedor \texttt{api} y el puerto \texttt{0.0.0.0:8080->8080/tcp}, y \texttt{curl -i} con \texttt{HTTP/1.1 200} y \texttt{Content-Type: application/json}.}
 
 \evidencia{E8}{Tamaño de las dos imágenes}{0,3}
 
-\captura{e8-images.png}{E8. \texttt{podman images}: \texttt{prestamos-api:0.8.0} y \texttt{prestamos-api:simple}.}
+\captura{e8-images.png}{E8. El final de la construcción de \texttt{Dockerfile.simple} y \texttt{podman images}: \texttt{prestamos-api:simple} ocupa 765~MB y \texttt{prestamos-api:0.8.0}, 411~MB.}
 
-\pendiente{tamaños: 0.8.0 = ? MB, simple = ? MB}
+La imagen de dos etapas ocupa 411~MB, frente a 765~MB de la de una sola etapa: 354~MB menos, es decir, un 46~\% más pequeña, con el mismo JAR y el mismo comportamiento.
 
 \textbf{Explicación de la diferencia.} En una construcción de varias etapas, la imagen final es solo la última etapa: de la etapa \texttt{build} no queda nada más que lo que se copia con \texttt{COPY -{}-from=build}, que es el JAR. Por eso, la imagen \texttt{simple} carga con cuatro cosas que la de dos etapas no tiene:
 \begin{itemize}
@@ -193,9 +197,9 @@ Una imagen más pequeña se descarga y arranca más rápido en cada servidor y e
 
 \evidencia{E9}{Caché de capas, reordenamiento y \texttt{whoami}}{0,3}
 
-\textbf{(e) Caché de capas.} Se cambió una línea de código (\pendiente{qué línea}) y se volvió a construir. Cada instrucción del \texttt{Dockerfile} produce una capa, y el motor reutiliza una capa si la instrucción y lo que ella recibe no cambiaron desde la construcción anterior; en el momento en que una capa cambia, todas las siguientes de esa etapa se vuelven a construir. Con Podman, la reutilización se anuncia con \texttt{-{}-> Using cache} en lugar del \texttt{CACHED} de Docker.
+\textbf{(e) Caché de capas.} Se cambió una línea de código, el comentario de la clase \texttt{SaludController} (línea 7), y se volvió a construir con el mismo \texttt{podman build -t prestamos-api:0.8.0 .} Cada instrucción del \texttt{Dockerfile} produce una capa, y el motor reutiliza una capa si la instrucción y lo que ella recibe no cambiaron desde la construcción anterior; en el momento en que una capa cambia, todas las siguientes de esa etapa se vuelven a construir. Con Podman, la reutilización se anuncia con \texttt{-{}-> Using cache} en lugar del \texttt{CACHED} de Docker.
 \begin{itemize}
-  \item \textbf{Salen de la caché} los \texttt{FROM} y \texttt{WORKDIR} de las dos etapas y el \texttt{RUN useradd} de la segunda, porque no dependen del código.
+  \item \textbf{Salen de la caché} el \texttt{WORKDIR} de las dos etapas y el \texttt{RUN useradd} de la segunda, porque no dependen del código. Los \texttt{FROM} no construyen nada: usan la imagen base que ya estaba descargada.
   \item \textbf{Se repiten} el \texttt{COPY . .}, porque cambió un archivo de \texttt{src/} y con él el contenido copiado; el \texttt{RUN ./mvnw package}, que vuelve a descargar Maven y todas las dependencias y a compilar desde cero; y, en la segunda etapa, el \texttt{COPY -{}-from=build} y lo que sigue, porque el JAR es otro.
 \end{itemize}
 
@@ -213,11 +217,13 @@ RUN ./mvnw -B -o package -DskipTests                   # -o: sin red, todo esta 
 
 Así, un cambio en \texttt{src/} solo invalida las dos últimas capas, y la de dependencias sale de la caché mientras el \texttt{pom.xml} no cambie. Una alternativa es montar una caché para \texttt{/root/.m2} con \texttt{RUN -{}-mount=type=cache,target=/root/.m2 ./mvnw \ldots}, que se conserva entre construcciones sin entrar a ninguna capa de la imagen.
 
-\captura{e9-a-cache.png}{E9 (a). La reconstrucción después del cambio: \texttt{Using cache} en \texttt{FROM}, \texttt{WORKDIR} y \texttt{useradd}, y \texttt{COPY . .} y \texttt{./mvnw package} ejecutándose de nuevo.}
+En la reconstrucción se ve el costo de este orden: Maven vuelve a descargar de Maven Central el POM padre de Spring Boot y todo lo demás, y la etapa 1 vuelve a tardar 2:46~min, lo mismo que la primera vez, por cambiar un comentario.
+
+\captura{e9-a-cache.png}{E9 (a). Etapa 1 de la reconstrucción, con el cambio en la línea 7 de \texttt{SaludController} arriba: \texttt{WORKDIR} sale de la caché (\texttt{Using cache}), pero \texttt{COPY . .} crea una capa nueva y \texttt{./mvnw package} vuelve a descargar las dependencias (\texttt{Downloading from central}).}
 
 \textbf{(f) \texttt{whoami}.} \texttt{podman exec api whoami} responde \texttt{app}, el usuario de sistema con UID 1001 que crea el \texttt{Dockerfile} con \texttt{useradd} y que activa \texttt{USER app}. Es mejor que no sea \texttt{root} por el principio de mínimo privilegio. La API solo necesita leer \texttt{app.jar} y escuchar en el puerto 8080, mayor que 1024, así que no necesita ningún permiso de administrador. Si alguien lograra ejecutar código a través de una vulnerabilidad de la API o de una dependencia, como root podría modificar cualquier archivo del contenedor, instalar herramientas o leer y alterar lo montado desde el anfitrión, y en Docker, donde el UID 0 del contenedor es el mismo \texttt{root} del anfitrión, una falla del aislamiento lo convertiría en administrador del equipo. Como \texttt{app}, en cambio, no puede escribir fuera de lo que le pertenece. Con Podman sin root hay además una segunda barrera, porque el \texttt{root} del contenedor corresponde al usuario normal del anfitrión; aun así, no ejecutar como root dentro del contenedor sigue siendo la primera defensa, y es la que funciona igual en cualquier motor donde se despliegue la imagen.
 
-\captura{e9-b-whoami.png}{E9 (b). \texttt{podman exec api whoami} responde \texttt{app}.}
+\captura{e9-b-whoami.png}{E9 (b). Etapa 2 de la reconstrucción: \texttt{WORKDIR} y \texttt{useradd} con \texttt{Using cache}, y \texttt{COPY -{}-from=build} y lo que sigue con capas nuevas. Abajo, \texttt{podman exec api whoami} responde \texttt{app}.}
 
 \section*{Parte 3. Volúmenes y redes}
 
@@ -258,29 +264,33 @@ El \texttt{compose.yaml} es el del enunciado con dos ajustes. Primero, las imág
 
 \captura{e13-a-compose.png}{E13 (a). El \texttt{compose.yaml}, con los servicios \texttt{db}, \texttt{api} y \texttt{adminer} y el volumen \texttt{datos-db}.}
 
-\captura{e13-b-env.png}{E13 (b). El \texttt{.env.example}, con valores ficticios, y la línea \texttt{.env} del \texttt{.gitignore}.}
+\captura{e13-b-env-example.png}{E13 (b). El \texttt{.env.example}, con los mismos nombres que el \texttt{.env} y valores ficticios.}
+
+\captura{e13-c-gitignore.png}{E13 (c). El \texttt{.gitignore}: la línea 8, \texttt{.env}, deja fuera del repositorio el archivo con los valores reales, y \texttt{!.env.example} (línea 10) permite subir la plantilla.}
 
 \evidencia{E14}{\texttt{podman compose ps} con \texttt{db} saludable}{0,25}
 
-\captura{e14-compose-ps.png}{E14. \texttt{podman compose ps}: \texttt{db} en \texttt{Up (healthy)}, y \texttt{api} y \texttt{adminer} en \texttt{Up}.}
+\captura{e14-compose-ps.png}{E14. \texttt{podman compose ps}: \texttt{db} en \texttt{Up 4 minutes (healthy)}, y \texttt{api} y \texttt{adminer} en \texttt{Up}. En \texttt{podman compose logs api}, la API está conectada a \texttt{jdbc:postgresql://db:5432/prestamos}, con PostgreSQL 17.11.}
 
 \evidencia{E15}{Inicio de sesión, creación del préstamo y registro en Adminer}{0,3}
 
-El flujo principal de la API es registrar un usuario, iniciar sesión para obtener el JWT y, con él, solicitar un equipo. En Postman, la petición de inicio de sesión guarda el token en una variable de la colección, y la de \texttt{POST /api/v1/prestamos} lo envía en el header \texttt{Authorization: Bearer}.
+El flujo principal de la API es registrar un usuario, iniciar sesión para obtener el JWT y, con él, solicitar un equipo. En Postman se hicieron las tres peticiones en orden. El token que devolvió el inicio de sesión se pegó en la pestaña \emph{Authorization} de la tercera petición, con el tipo \emph{Bearer Token}, de modo que Postman lo envía en el header \texttt{Authorization: Bearer}. El token que se ve en la captura está firmado con el \texttt{JWT\_SECRET} de prueba del \texttt{.env} y venció una hora después.
 
-\captura{e15-a-login.png}{E15 (a). Postman: \texttt{POST /api/v1/auth/login} responde \texttt{200} con el token.}
+\captura{e15-a-registro.png}{E15 (a). Postman: \texttt{POST /api/v1/auth/registro} con el usuario \texttt{daniel} responde \texttt{201 Created}.}
 
-\captura{e15-b-prestamo.png}{E15 (b). Postman: \texttt{POST /api/v1/prestamos} con \texttt{\{"equipoId": 1\}} responde \texttt{201 Created} con el préstamo en estado \texttt{PENDIENTE}.}
+\captura{e15-b-login.png}{E15 (b). Postman: \texttt{POST /api/v1/auth/login} responde \texttt{200 OK} con el token, su tipo \texttt{Bearer} y su vigencia de 3600~s.}
 
-\captura{e15-c-adminer.png}{E15 (c). Adminer en \texttt{http://localhost:8081} (sistema PostgreSQL, servidor \texttt{db}, base \texttt{prestamos}): la tabla \texttt{prestamo} con el registro creado.}
+\captura{e15-c-prestamo.png}{E15 (c). Postman: \texttt{POST /api/v1/prestamos} con \texttt{\{"equipoId": 1\}} responde \texttt{201 Created} con el préstamo en estado \texttt{PENDIENTE}.}
+
+\captura{e15-d-adminer.png}{E15 (d). Adminer en \texttt{http://localhost:8081}, conectado al servidor \texttt{db} con el usuario \texttt{prestamos}: la tabla \texttt{prestamo} con el registro creado, \texttt{1 | 1 | PENDIENTE | daniel}. A la izquierda están también las tablas \texttt{equipo} y \texttt{usuario}.}
 
 \evidencia{E16}{Diferencia entre \texttt{down} y \texttt{down -v}}{0,3}
 
-\captura{e16-a-down.png}{E16 (a). Después de \texttt{podman compose down} y \texttt{podman compose up -d}, el préstamo sigue en la tabla \texttt{prestamo}.}
+\captura{e16-a-down.png}{E16 (a). Después de \texttt{podman compose down} y \texttt{podman compose up -d}, \texttt{SELECT * FROM prestamo;} devuelve el mismo préstamo, \texttt{(1 row)}.}
 
-\captura{e16-b-down-v.png}{E16 (b). Después de \texttt{podman compose down -v} y \texttt{podman compose up -d}, la tabla \texttt{prestamo} está vacía.}
+\captura{e16-b-down-v.png}{E16 (b). Después de \texttt{podman compose down -v} y \texttt{podman compose up -d}, \texttt{down -v} borra el volumen \texttt{lab8-ingesoft2\_datos-db} y la tabla \texttt{prestamo} queda vacía, \texttt{(0 rows)}.}
 
-\textbf{Explicación.} \texttt{podman compose down} detiene y borra los contenedores y la red del proyecto, pero no los volúmenes con nombre. El volumen \texttt{datos-db} (que el motor llama \texttt{lab8-ingesoft2\_datos-db}, con el nombre del proyecto como prefijo) siguió existiendo, y al volver a levantar, el nuevo contenedor \texttt{db} lo montó con la base de datos intacta, así que el usuario y el préstamo seguían ahí. \texttt{down -v}, en cambio, borra también los volúmenes que declara el \texttt{compose.yaml}. Al levantar de nuevo, PostgreSQL encontró la carpeta de datos vacía y volvió a inicializar la base \texttt{prestamos} desde cero, y la API creó las tablas otra vez y volvió a cargar los cuatro equipos iniciales, porque la tabla \texttt{equipo} estaba vacía. Los usuarios y los préstamos, en cambio, se perdieron, y hubo que registrarse de nuevo. Por eso, \texttt{down} es la forma normal de apagar el entorno, y \texttt{down -v} se usa a propósito, para empezar con una base de datos limpia.
+\textbf{Explicación.} \texttt{podman compose down} detiene y borra los contenedores y la red del proyecto, pero no los volúmenes con nombre. El volumen \texttt{datos-db} (que el motor llama \texttt{lab8-ingesoft2\_datos-db}, con el nombre del proyecto como prefijo) siguió existiendo, y al volver a levantar, el nuevo contenedor \texttt{db} lo montó con la base de datos intacta, así que el usuario y el préstamo seguían ahí. \texttt{down -v}, en cambio, borra también los volúmenes que declara el \texttt{compose.yaml}. Al levantar de nuevo, PostgreSQL encontró la carpeta de datos vacía y volvió a inicializar la base \texttt{prestamos} desde cero, y la API creó las tablas otra vez y volvió a cargar los cuatro equipos iniciales, porque la tabla \texttt{equipo} estaba vacía. Por eso la consulta encuentra la tabla \texttt{prestamo}, pero vacía: los usuarios y los préstamos se perdieron, y para volver a usar la API habría que registrarse de nuevo. Por eso, \texttt{down} es la forma normal de apagar el entorno, y \texttt{down -v} se usa a propósito, para empezar con una base de datos limpia.
 
 \evidencia{E17}{README con las instrucciones de Compose}{0,2}
 
