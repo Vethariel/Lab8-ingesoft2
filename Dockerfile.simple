@@ -1,0 +1,8 @@
+# Una sola etapa, para comparar tamaños (Parte 2 d): el JDK completo, el código, la caché
+# de Maven y el JAR quedan en la imagen final, que además se ejecuta como root.
+FROM docker.io/library/eclipse-temurin:21-jdk
+WORKDIR /app
+COPY . .
+RUN chmod +x mvnw && ./mvnw -B package -DskipTests && cp target/*.jar app.jar
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "app.jar"]
