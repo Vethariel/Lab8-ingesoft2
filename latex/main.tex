@@ -304,15 +304,17 @@ El workflow \texttt{.github/workflows/imagen.yml} es el del enunciado, con \text
 
 \evidencia{E18}{\texttt{imagen.yml} y su ejecución en verde}{0,3}
 
-\captura{e18-a-imagen-yml.png}{E18 (a). \texttt{.github/workflows/imagen.yml} en el repositorio.}
+\captura{e18-a-imagen-yml.png}{E18 (a). \texttt{.github/workflows/imagen.yml} en la rama \texttt{main} del repositorio: los permisos \texttt{packages: write}, el inicio de sesión en \texttt{ghcr.io} con el \texttt{GITHUB\_TOKEN} y la publicación con las dos etiquetas.}
 
-\captura{e18-b-verde.png}{E18 (b). La ejecución del workflow \texttt{Imagen} disparada por la etiqueta \texttt{v0.8.0}, en verde.}
+\captura{e18-b-verde.png}{E18 (b). La ejecución \#1 del workflow \texttt{Imagen}, disparada al subir la etiqueta \texttt{v0.8.0} sobre el merge del pull request \#1, en verde en 1~min~1~s; el paso \emph{Construir y publicar la imagen} tardó 43~s.}
 
 \evidencia{E19}{El paquete en GitHub y la imagen descargada}{0,4}
 
-\captura{e19-a-paquete.png}{E19 (a). El paquete \texttt{lab8-ingesoft2}, público, con las etiquetas \texttt{v0.8.0} y \texttt{latest}.}
+\captura{e19-a-paquete.png}{E19 (a). El paquete \texttt{lab8-ingesoft2}, ya con visibilidad \emph{Public}, ligado al repositorio, con una sola versión que lleva las dos etiquetas, \texttt{latest} y \texttt{v0.8.0}.}
 
-\captura{e19-b-run.png}{E19 (b). Después de borrar las imágenes locales con \texttt{podman rmi}, \texttt{podman run -p 8080:8080 \imagen:v0.8.0} descarga la imagen publicada, y \texttt{curl} al endpoint de salud responde \texttt{200}.}
+\captura{e19-b-run.png}{E19 (b). Después de borrar las imágenes locales de la API con \texttt{podman rmi}, \texttt{podman run} de \texttt{\imagen:v0.8.0} descarga la imagen publicada (\texttt{Trying to pull ghcr.io/\ldots}), y \texttt{curl} al endpoint de salud responde \texttt{HTTP/1.1 200}.}
+
+En la descarga, dos capas aparecen como \texttt{skipped: already exists}. Son capas de la imagen base \texttt{eclipse-temurin:21-jre}, que seguían en el equipo porque las usa también la imagen que construyó Compose en la Parte 4. Una capa se identifica por el hash de su contenido, así que, si ya está en el equipo, no hace falta bajarla otra vez, venga del registro que venga. Las demás capas, entre ellas la del JAR, se descargaron de \texttt{ghcr.io}.
 
 \evidencia{E20}{Las dos etiquetas y el despliegue}{0,3}
 
