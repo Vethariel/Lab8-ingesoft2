@@ -234,7 +234,7 @@ podman exec -it pg psql -U postgres \
 
 \captura{e10-con-volumen.png}{E10. Después de \texttt{podman rm -f pg} y del mismo \texttt{podman run}, \texttt{SELECT * FROM equipo;} devuelve la fila \texttt{1 | Portatil}.}
 
-\textbf{¿Siguen los datos? ¿Por qué?} Sí. PostgreSQL guarda sus datos en \texttt{/var/lib/postgresql/data}, y con la opción \texttt{-v}, que monta \texttt{datos-lab} en esa ruta, la carpeta no está en la capa de escritura del contenedor sino en el volumen \texttt{datos-lab}, que el motor administra aparte y que tiene un ciclo de vida propio. \texttt{podman rm -f pg} borró el contenedor, pero no el volumen. El nuevo contenedor montó el mismo volumen en la misma ruta, así que PostgreSQL encontró su base de datos ya inicializada, con la tabla \texttt{equipo} y su fila.
+\textbf{¿Siguen los datos? ¿Por qué?} Sí. PostgreSQL guarda sus datos en \path{/var/lib/postgresql/data}, y con la opción \texttt{-v}, que monta \texttt{datos-lab} en esa ruta, la carpeta no está en la capa de escritura del contenedor sino en el volumen \texttt{datos-lab}, que el motor administra aparte y que tiene un ciclo de vida propio. \texttt{podman rm -f pg} borró el contenedor, pero no el volumen. El nuevo contenedor montó el mismo volumen en la misma ruta, así que PostgreSQL encontró su base de datos ya inicializada, con la tabla \texttt{equipo} y su fila.
 
 \evidencia{E11}{El mismo experimento sin volumen}{0,2}
 
