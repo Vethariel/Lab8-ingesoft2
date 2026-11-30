@@ -45,22 +45,26 @@
 % Encabezado de cada evidencia: número, título corto y puntos
 \newcommand{\evidencia}[3]{\subsection*{#1. #2 \hfill {\normalsize\mdseries (#3)}}}
 
+% Dato que se completa después de ejecutar el paso; no debe quedar ninguno en la entrega
+\newcommand{\pendiente}[1]{\textcolor{red}{[Pendiente: #1]}}
+
 % Nombre de una prueba (con guiones bajos normales): se puede cortar en cada guion bajo y camelCase
 \directlua{dofile("prueba.lua")}
 \newcommand{\prueba}[1]{\texttt{\directlua{prueba("\luaescapestring{\detokenize{#1}}")}}}
 
-\newcommand{\repo}{https://github.com/Vethariel/Lab7-ingesoft2}
+\newcommand{\repo}{https://github.com/Vethariel/Lab8-ingesoft2}
+\newcommand{\imagen}{ghcr.io/vethariel/lab8-ingesoft2}
 
 \hypersetup{
-  pdftitle={Laboratorio 7. CI/CD con GitHub Actions},
+  pdftitle={Laboratorio 8. Docker},
   pdfauthor={Daniel Alonso Gracia Pinto},
   colorlinks=true,
   linkcolor=black,
   urlcolor=blue
 }
 
-\title{Laboratorio 7: CI/CD con GitHub Actions\\[0.35em]
-\large Integración continua, puertas de calidad y entrega continua\\[0.25em]
+\title{Laboratorio 8: Docker\\[0.35em]
+\large Contenedores, imágenes, volúmenes, redes y Docker Compose\\[0.25em]
 \normalsize Ingeniería de Software II (2016702)}
 \author{Daniel Alonso Gracia Pinto}
 \date{Noviembre de 2026\\[0.35em]
@@ -75,215 +79,246 @@
 \hline
 Integrante & Daniel Alonso Gracia Pinto \\
 Grupo & 00 \\
-Proyecto & \texttt{Prestamos-00} \\
+Proyecto & \texttt{prestamos-api} \\
 Repositorio & \url{\repo} \\
+Imagen & \texttt{\imagen} \\
 \hline
 \end{tabular}
 \end{center}
 
-Todas las capturas son de pantalla completa, de modo que en cada una se ven el nombre del repositorio, \texttt{Lab7-ingesoft2}, y la hora del sistema.
+Todas las capturas son de pantalla completa, de modo que en cada una se ven la terminal o el navegador y la hora del sistema.
 
-\section*{Paso 0. Subir el proyecto a GitHub}
+\section*{Antes de empezar: Podman en lugar de Docker}
 
-El proyecto del Laboratorio 6, \texttt{Prestamos-00}, vivía en una subcarpeta del repositorio de ese laboratorio. Para este laboratorio se subió al repositorio público \texttt{Lab7-ingesoft2}, con el proyecto en la raíz, de modo que el pipeline trabaja allí, como en los ejemplos del enunciado. Además, el historial se reescribió para conservar cada commit del proyecto, incluidos los de los ciclos de TDD, con su autor y su fecha originales. Sobre ese historial van, por último, los commits de este laboratorio, es decir, los workflows en \texttt{.github/workflows/} y el informe en \texttt{latex/} y \texttt{docs/}.
-
-El stack es Java con Maven, así que, frente a los ejemplos con Gradle del enunciado, cambian tres cosas. Primero, el comando de pruebas es \texttt{mvn -B verify}, el mismo que documenta el \texttt{README}, que ejecuta las 23 pruebas, genera el reporte de JaCoCo y comprueba las metas de cobertura. Segundo, la caché de \texttt{actions/setup-java} es \texttt{maven}. Tercero, el JAR queda en \texttt{target/} en lugar de \texttt{build/libs/}.
-
-\evidencia{E1}{Repositorio público con el código, el README y el historial}{0,15}
-
-\captura{e1-a-repositorio.png}{E1 (a). El repositorio público \texttt{Lab7-ingesoft2}: el proyecto (\texttt{pom.xml} y \texttt{src/}) en la raíz, junto al informe, con 21 commits.}
-
-\captura{e1-b-readme.png}{E1 (b). El \texttt{README}, que describe el proyecto \texttt{Prestamos-00} y el contenido del repositorio.}
-
-\captura{e1-c-historial.png}{E1 (c). El historial de commits del Laboratorio 6, con los commits rojo, verde y refactor de cada ciclo de TDD.}
-
-\evidencia{E2}{Comando único de pruebas en local}{0,15}
-
-\captura{e2-mvn-verify.png}{E2. \texttt{mvn -B verify} en local: \texttt{Tests run: 23, Failures: 0}, \texttt{All coverage checks have been met.} y \texttt{BUILD SUCCESS}.}
-
-\section*{Parte 1. El primer pipeline de integración continua}
-
-\evidencia{E3}{Archivo \texttt{ci.yml}}{0,3}
-
-\captura{e3-ci-yml.png}{E3. \texttt{.github/workflows/ci.yml} en el repositorio.}
-
-\evidencia{E4}{Ejecución en verde con el log de las pruebas}{0,4}
-
-La ejecución \#1 del workflow \texttt{CI} corrió el job \texttt{test} en 24~s. En concreto, el paso \emph{Ejecutar las pruebas} reporta \texttt{Tests run: 23, Failures: 0, Errors: 0, Skipped: 0}, es decir, las mismas 23 pruebas que en local; después, JaCoCo confirma las metas de cobertura y Maven termina con \texttt{BUILD SUCCESS}.
-
-\captura{e4-a-pasos.png}{E4 (a). La ejecución en verde en la pestaña Actions, con los pasos del job \texttt{test}.}
-
-\captura{e4-b-log.png}{E4 (b). El log del paso de pruebas: \texttt{Tests run: 23, Failures: 0} y \texttt{BUILD SUCCESS}.}
-
-\evidencia{E5}{Insignia en el README y diferencia entre local y runner}{0,3}
-
-\captura{e5-insignia.png}{E5. La insignia de CI en verde (\emph{passing}) al inicio del \texttt{README}.}
-
-\textbf{¿Qué diferencia hay entre ejecutar las pruebas en el computador y en el runner?}
-
-En el computador, las pruebas corren en un entorno que se ha ido acumulando con el tiempo, con un JDK concreto, la caché de Maven en \texttt{\textasciitilde/.m2}, la carpeta \texttt{target/} de compilaciones anteriores y archivos que quizá nunca entraron a Git. Además, dependen de que alguien se acuerde de ejecutarlas. El runner, en cambio, es una máquina nueva en cada ejecución, que parte solo de lo que está en el commit, instala el JDK que dice el workflow, descarga las dependencias desde cero y corre siempre, en cada push y en cada pull request, con un resultado que todo el equipo ve. Por eso, el runner detecta problemas que en el computador pasan desapercibidos. Por ejemplo:
-
-\begin{itemize}
-  \item \textbf{Archivos que no están en el repositorio.} Si una clase o un recurso de prueba existe en el disco pero no se agregó al commit, en local todo compila y en el runner falla. En este mismo proyecto, la carpeta \texttt{target/} local todavía conservaba el reporte de \texttt{EntornoTest}, una prueba que se había borrado en el Laboratorio 6. El runner, en cambio, nunca ve esos restos, porque compila desde cero.
-  \item \textbf{Una versión distinta del entorno.} En el computador está instalado el JDK 25, mientras que el pipeline usa el 21 y, desde la Parte 4, también el 17, que es la versión mínima que declara el \texttt{pom.xml}. Si el código usara una API posterior a Java 17, en local no se notaría y en el runner sí.
-  \item \textbf{Dependencias implícitas del sistema.} El runner es Linux con una configuración estándar, así que falla si las pruebas dependen de la zona horaria, del idioma, de rutas absolutas o de un servicio que solo existe en el computador de quien las escribió. Cabe aclarar que las pruebas de este proyecto usan una fecha fija y un servidor HTTP local (MockWebServer), y por eso dan el mismo resultado en los dos lados.
-  \item \textbf{Cambios que nadie probó.} En local, un cambio se puede integrar sin haber ejecutado las pruebas. El runner, en cambio, las ejecuta en cada push y en cada pull request, y deja el resultado a la vista en el commit y en la insignia del \texttt{README}.
-\end{itemize}
-
-\section*{Parte 2. Romper y arreglar a través de un pull request}
-
-En la rama \texttt{feature/mutante} se introdujo el mismo mutante de la Parte 5 del Laboratorio 6. Concretamente, en \texttt{CalculadoraMulta}, la constante \texttt{MULTA\_MAXIMA} pasó de \texttt{50\_000} a \texttt{60\_000} (commit \texttt{759f1be}). Luego se abrió el pull request \#1 hacia \texttt{main}, y el workflow \texttt{CI} se ejecutó sobre él gracias al evento \texttt{pull\_request}.
-
-\evidencia{E6}{Pull request con el check en rojo}{0,25}
-
-\captura{e6-pr-rojo.png}{E6. El pull request \#1, de \texttt{feature/mutante} hacia \texttt{main}: el commit \texttt{759f1be} y el check \texttt{CI / test (pull\_request)} en rojo.}
-
-\evidencia{E7}{Log de la prueba que falla}{0,2}
-
-\textbf{Qué detectaron las pruebas:} fallaron las dos pruebas de \texttt{CalculadoraMultaTest} que llegan al tope. Con 40 días de retraso la multa sin tope sería \$80.000, así que es el tope el que decide el resultado. En consecuencia, \prueba{calcular_cuarentaDiasDeRetraso_noPasaDelTope} esperaba 50000 y obtuvo 60000, y \prueba{calcular_monitorConCuarentaDiasDeRetraso_pagaLaMitadDelTope}, que aplica la mitad para los monitores, esperaba 25000 y obtuvo 30000. Las otras 21 pruebas pasaron; aun así, Maven terminó con \texttt{BUILD FAILURE} y el paso devolvió el código de salida 1, que es lo que marca el check en rojo.
-
-\captura{e7-log-falla.png}{E7. El log del job \texttt{test}: \texttt{expected: <50000> but was: <60000>}, \texttt{expected: <25000> but was: <30000>} y \texttt{Tests run: 23, Failures: 2}.}
-
-\evidencia{E8}{El mismo pull request en verde}{0,25}
-
-La corrección se hizo en la misma rama con el commit \texttt{a676a15}, que devuelve el tope a \texttt{50\_000}. Al subirlo, el workflow se volvió a ejecutar sobre el pull request y el check pasó a verde. Después se integró el pull request (commit \texttt{2a4e950}). De esta forma, el error nunca llegó a \texttt{main}, porque el pipeline lo detectó en la rama, antes de integrar.
-
-\captura{e8-pr-verde.png}{E8. El mismo pull request: \texttt{759f1be} con la marca roja, el commit de la corrección \texttt{a676a15} con la verde y \texttt{All checks have passed}.}
-
-\section*{Parte 3. Puertas de calidad}
-
-Hasta la Parte 2, el check en rojo solo avisaba, pero nada impedía integrar el pull request o subir un commit directo a \texttt{main}. En esta parte el pipeline pasa a ser una puerta de calidad, es decir, una regla que GitHub hace cumplir.
-
-\evidencia{E9}{Ruleset de \texttt{main}}{0,25}
-
-En \emph{Settings → Rules → Rulesets} se creó un ruleset de rama dirigido a la rama por defecto, \texttt{main}, en estado \emph{Active}. El ruleset tiene dos reglas. Por un lado, \emph{Require a pull request before merging} obliga a que todo cambio llegue por un pull request; se dejaron 0 aprobaciones requeridas porque el trabajo es individual. Por otro, \emph{Require status checks to pass} exige que el check \texttt{test}, del job del mismo nombre en \texttt{ci.yml}, esté en verde antes de integrar.
-
-\captura{e9-a-pull-request.png}{E9 (a). La regla \emph{Require a pull request before merging}, activada.}
-
-\captura{e9-b-status-checks.png}{E9 (b). La regla \emph{Require status checks to pass}, con el check \texttt{test} de GitHub Actions seleccionado.}
-
-\evidencia{E10}{GitHub bloquea el push directo}{0,2}
-
-Con el ruleset activo, se intentó subir directamente a \texttt{main} el commit de esta misma parte. GitHub lo rechazó con el error \texttt{GH013} y citó las dos reglas incumplidas, \texttt{Changes must be made through a pull request} y \texttt{Required status check "test" is expected}. Por eso, el commit se subió a la rama \texttt{feature/puertas-calidad} y entró a \texttt{main} con el pull request \#2, una vez que \texttt{test} pasó.
-
-\captura{e10-bloqueo.png}{E10. \texttt{git push origin main} rechazado: \texttt{push declined due to repository rule violations}.}
-
-\evidencia{E11}{Umbral de cobertura}{0,2}
-
-\textbf{Configuración.} El proyecto ya tenía, desde el Laboratorio 6, metas por paquete en JaCoCo, de 90~\% de líneas en \texttt{domain} y 80~\% en \texttt{data}. A ellas se sumó una regla \texttt{BUNDLE}, que mide todo el proyecto, con un mínimo de líneas cubiertas tomado de la propiedad \texttt{cobertura.minima}, que vale \texttt{0.80}. Como el objetivo \texttt{check} de JaCoCo corre en la fase \texttt{verify}, el mismo \texttt{mvn -B verify} del pipeline falla si la cobertura baja del umbral.
-
-\textbf{Comprobación.} Para comprobar que la puerta funciona, en la rama \texttt{feature/cobertura-99} se subió la propiedad a \texttt{0.99} y se abrió el pull request \#3. Las 23 pruebas pasaron, pero JaCoCo rechazó la construcción con el mensaje \texttt{lines covered ratio is 0.96, but expected minimum is 0.99}. Después, el pull request se cerró sin integrarlo, de modo que \texttt{main} conserva el umbral de 80~\%. Hay que aclarar que la cobertura real es 96~\% (79 de 82 líneas); por eso, el 80~\% deja margen sin dejar de detectar una caída importante.
-
-\captura{e11-a-umbral.png}{E11 (a). La propiedad \texttt{cobertura.minima} con el umbral de 80~\% en el \texttt{pom.xml}.}
-
-\captura{e11-b-reglas.png}{E11 (b). Las reglas de JaCoCo: \texttt{BUNDLE} con \texttt{\$\{cobertura.minima\}}, y las metas de \texttt{domain} y \texttt{data}.}
-
-\captura{e11-c-rojo-99.png}{E11 (c). La ejecución del pull request \#3 en rojo con el umbral en 99~\%: \texttt{Tests run: 23, Failures: 0}, pero \texttt{Rule violated for bundle} y \texttt{BUILD FAILURE}.}
-
-\evidencia{E12}{Artefacto \texttt{reportes}}{0,15}
-
-Al final del job \texttt{test} se agregó un paso con \texttt{actions/upload-artifact@v7} que publica el artefacto \texttt{reportes}, con el reporte HTML de JaCoCo (\texttt{target/site/jacoco/}) y los resultados de Surefire (\texttt{target/surefire-reports/}). Además, el paso tiene \texttt{if: always()}, así que se ejecuta aunque falle el paso de pruebas, que es justo cuando el reporte más se necesita. De hecho, la ejecución en rojo del pull request \#3 también publicó su artefacto.
-
-\captura{e12-a-artefacto.png}{E12 (a). El artefacto \texttt{reportes} en la página de la ejecución.}
-
-\captura{e12-b-reporte.png}{E12 (b). El reporte de JaCoCo abierto después de descargar y descomprimir \texttt{reportes}: 100~\% de líneas en \texttt{domain}, 3 líneas sin cubrir en \texttt{data} y 82 líneas en total.}
-
-\section*{Parte 4. Un pipeline de varias etapas}
-
-El \texttt{ci.yml} pasó a tener dos jobs. El primero, \texttt{test}, usa una matriz \texttt{java: ['17', '21']}, de modo que GitHub lanza dos copias del job en paralelo, una por versión; se eligieron 17 porque es la versión mínima que declara el \texttt{pom.xml} (\texttt{maven.compiler.release} 17) y 21 porque es la LTS que usaba el pipeline desde la Parte 1. Además, cada variante publica sus reportes como \texttt{reportes-java-17} y \texttt{reportes-java-21}, ya que \texttt{upload-artifact} no admite dos artefactos con el mismo nombre en una ejecución, así que el nombre incluye la versión. Por su parte, el segundo job, \texttt{build}, declara \texttt{needs: test}, por lo que solo arranca cuando las dos variantes pasan; construye el JAR con \texttt{mvn -B package -DskipTests} (el equivalente en Maven de \texttt{assemble}, sin repetir las pruebas que ya pasaron) y lo publica como el artefacto \texttt{aplicacion}.
-
-Como los checks ahora se llaman \texttt{test (17)} y \texttt{test (21)}, el ruleset de la Parte 3 se actualizó para exigir esos dos en lugar de \texttt{test}; de lo contrario, el pull request se habría quedado esperando un check que ya no existe. Todo esto entró a \texttt{main} con el pull request \#4.
-
-\captura{p4-ruleset-matriz.png}{El ruleset actualizado: \emph{Require status checks to pass} exige ahora \texttt{test (17)} y \texttt{test (21)}.}
-
-\evidencia{E13}{Grafo de la ejecución}{0,3}
-
-\captura{e13-grafo.png}{E13. La ejecución \#10: el grupo \emph{Matrix: test} con \texttt{test (17)} y \texttt{test (21)}, conectado al job \texttt{build}, que espera a ambos.}
-
-\evidencia{E14}{Las dos variantes de la matriz en verde}{0,3}
-
-\captura{e14-a-java17.png}{E14 (a). \texttt{test (17)}: el paso \emph{Instalar el JDK 17} con \texttt{Creating toolchains.xml for JDK version 17 from temurin}.}
-
-\captura{e14-b-java17-log.png}{E14 (b). \texttt{test (17)}: \texttt{Tests run: 23, Failures: 0} y \texttt{BUILD SUCCESS}.}
-
-\captura{e14-c-java21.png}{E14 (c). \texttt{test (21)}: el paso \emph{Instalar el JDK 21} con \texttt{JDK version 21 from temurin}.}
-
-\captura{e14-d-java21-log.png}{E14 (d). \texttt{test (21)}: \texttt{Tests run: 23, Failures: 0} y \texttt{BUILD SUCCESS}.}
-
-\evidencia{E15}{Artefacto \texttt{aplicacion}}{0,3}
-
-\captura{e15-aplicacion.png}{E15. Los artefactos de la ejecución \#10: \texttt{aplicacion} (el JAR, 9,87 KB) y los reportes de cada variante.}
-
-\evidencia{E16}{Tiempos con y sin caché, y por qué \texttt{build} repite la preparación}{0,3}
-
-Para medir la caché se ejecutó el workflow tres veces sobre el pull request \#4. La primera fue la ejecución \#10, todavía sin la opción \texttt{cache}. Luego se agregó \texttt{cache: maven} a \texttt{setup-java}, lo que disparó la ejecución \#11 (primer intento), y por último se usó \emph{Re-run all jobs} sobre esa misma ejecución (segundo intento). La tabla muestra la duración del paso \emph{Ejecutar las pruebas} en cada caso:
+Con autorización del profesor, el laboratorio se hizo con \textbf{Podman}, el motor de contenedores que trae Fedora, en lugar de Docker Engine. Podman ejecuta las mismas imágenes OCI, lee los mismos \texttt{Dockerfile} y acepta casi las mismas opciones, así que los comandos del enunciado se escriben igual cambiando \texttt{docker} por \texttt{podman}. Las diferencias que aparecen en las evidencias son las siguientes:
 
 \begin{center}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{6.6cm}>{\raggedright\arraybackslash}p{3.6cm}cc@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{9.4cm}@{}}
 \hline
-Ejecución & Caché & \texttt{test (17)} & \texttt{test (21)} \\
+Enunciado & Con Podman \\
 \hline
-\#10 & Sin la opción \texttt{cache} & 23~s & 22~s \\
-\#11, intento 1 & Vacía: se llena & 20~s & 22~s \\
-\#11, intento 2 (\emph{Re-run all jobs}) & Se usa & 13~s & 13~s \\
+\texttt{docker \ldots} & \texttt{podman \ldots}, con las mismas opciones \\
+\texttt{docker compose \ldots} & \texttt{podman compose \ldots}, que delega en \texttt{podman-compose} 1.6.0 y lee el mismo \texttt{compose.yaml} \\
+\texttt{docker login} & \texttt{podman login docker.io} \\
+\texttt{postgres:17}, \texttt{eclipse-temurin:21-jdk}\ldots & \texttt{docker.io/library/postgres:17}\ldots: Podman no supone que un nombre corto es de Docker Hub \\
+\texttt{CACHED} en \texttt{docker build} & \texttt{-{}-> Using cache} en \texttt{podman build} \\
 \hline
 \end{tabular}
 \end{center}
 
-\captura{e16-a-cache1-java17.png}{E16 (a). Intento 1 con caché, \texttt{test (17)}: \emph{Ejecutar las pruebas} en 20~s y \emph{Post Instalar el JDK 17} en 2~s, que es cuando se guarda la caché.}
+Sobre el último punto de la tabla: Docker completa un nombre corto como \texttt{postgres:17} con \texttt{docker.io/library/}, mientras que Podman busca en varios registros (Fedora, Red Hat y Docker Hub) y, en modo \texttt{enforcing}, pregunta cuál usar. Por eso, el \texttt{Dockerfile} y el \texttt{compose.yaml} del repositorio nombran las imágenes completas, lo que además funciona igual con Docker y en GitHub Actions. Otra diferencia de fondo es que Podman no usa un daemon y corre \emph{rootless}, es decir, con el usuario normal del sistema en lugar de \texttt{root}; esto vuelve a aparecer en la Parte 2 (f).
 
-\captura{e16-b-cache1-java21.png}{E16 (b). Intento 1 con caché, \texttt{test (21)}: \emph{Ejecutar las pruebas} en 22~s.}
+\section*{Paso 0. Preparar el entorno}
 
-\captura{e16-c-cache2-java17.png}{E16 (c). Intento 2 con caché, \texttt{test (17)}: \emph{Ejecutar las pruebas} en 13~s.}
+\evidencia{E1}{Versiones de Podman y de Compose}{0,15}
 
-\captura{e16-d-cache2-java21.png}{E16 (d). Intento 2 con caché, \texttt{test (21)}: \emph{Ejecutar las pruebas} en 13~s.}
+\captura{e1-versiones.png}{E1. \texttt{podman version} y \texttt{podman compose version}: Podman 5.8.7 y \texttt{podman-compose} 1.6.0.}
 
-\captura{e16-e-cache-hit.png}{E16 (e). Intento 2, paso \emph{Instalar el JDK 17}: \texttt{Cache hit}, 41~MB descargados y \texttt{Cache restored from key: setup-java-Linux-x64-maven-\ldots}.}
+\evidencia{E2}{Inicio de sesión en Docker Hub y \texttt{hello-world}}{0,15}
 
-\textbf{Explicación de la diferencia.} Cada runner arranca con \texttt{\textasciitilde/.m2} vacío, así que, sin caché, \texttt{mvn -B verify} empieza por descargar de Maven Central todos los plugins y dependencias del proyecto (Surefire, JaCoCo, JUnit, Mockito, MockWebServer, Gson\ldots) antes de compilar y probar. En el intento 1, la caché todavía no existía, así que \texttt{setup-java} no encontró nada que restaurar, Maven descargó todo igual que en la ejecución \#10 y, por eso, el tiempo casi no cambió (20 y 22~s frente a 23 y 22~s). Lo único nuevo fue que, al final del job, el paso \emph{Post Instalar el JDK} guardó \texttt{\textasciitilde/.m2/repository} con una llave calculada a partir del hash del \texttt{pom.xml}; como las dos variantes producen la misma llave, solo una la guardó. En el intento 2, en cambio, \texttt{setup-java} encontró esa llave y restauró los 41~MB en 1 o 2~s, de modo que Maven ya no descargó nada y el paso de pruebas bajó de 22 a 13~s, alrededor de 40~\% menos. Por último, la caché seguirá sirviendo mientras el \texttt{pom.xml} no cambie; si cambia, cambia el hash, la llave ya no coincide y la siguiente ejecución vuelve a llenarla.
+Se inició sesión en Docker Hub con \texttt{podman login docker.io}, de modo que las descargas cuentan contra el límite de la cuenta propia y no contra el de la red. Luego se ejecutó \texttt{podman run docker.io/library/hello-world}. Su mensaje describe los cuatro pasos que acaban de ocurrir: el cliente contactó al motor de contenedores, el motor descargó la imagen \texttt{hello-world} de Docker Hub, creó con ella un contenedor nuevo que ejecutó el programa que imprime el mensaje, y el motor envió esa salida al cliente, que la mostró en la terminal. El mensaje habla del \emph{Docker daemon} porque la imagen es la de Docker; con Podman, los mismos pasos los hace el propio proceso \texttt{podman}, sin daemon.
 
-\textbf{¿Por qué el job \texttt{build} vuelve a descargar el código y a instalar el entorno en lugar de reutilizar los del job \texttt{test}?} Porque cada job corre en su propio runner, es decir, en una máquina virtual nueva y aislada que GitHub crea para ese job y destruye al terminar. Los jobs no comparten disco, así que cuando \texttt{build} arranca, la máquina donde corrió \texttt{test} ya no existe, y con ella desaparecieron el código descargado, el JDK y la carpeta \texttt{target/}. De hecho, con la matriz ni siquiera hay \emph{un} job \texttt{test}, sino dos, en dos máquinas distintas, cada una con su propio JDK, así que no habría un único entorno que reutilizar. Este aislamiento, sin embargo, es deliberado, porque cada job parte solo de lo que está en el commit, sin restos de otros jobs, lo que hace que el resultado sea reproducible y que los jobs puedan correr en paralelo. Cuando sí hace falta pasar algo de un job a otro, se hace de forma explícita, con artefactos (\texttt{upload-artifact} en un job y \texttt{download-artifact} en el otro) para archivos producidos, o con la caché para dependencias. En este proyecto, la caché de Maven es justamente lo que abarata que \texttt{build} repita la preparación.
+\captura{e2-login-hello.png}{E2. \texttt{Login Succeeded!} y la salida de \texttt{hello-world}.}
 
-\section*{Parte 5. Secretos y entrega continua}
+\section*{Parte 1. Imágenes y contenedores}
 
-\evidencia{E17}{Secreto y valor enmascarado}{0,2}
+\begin{lstlisting}
+podman run -d -p 8080:80 --name web nginx:alpine
+podman ps
+podman logs web
+podman exec -it web sh
+  echo '<h1>Grupo 00</h1>' > /usr/share/nginx/html/index.html
+  exit
+podman rm -f web
+podman run -d -p 8080:80 --name web nginx:alpine
+\end{lstlisting}
 
-Las pruebas de \texttt{Prestamos-00} no leen ninguna variable secreta, así que, como indica el enunciado, se creó de todas formas el secreto de repositorio \texttt{JWT\_SECRET} con un valor de prueba y se agregó al job \texttt{test} un paso que intenta imprimirlo. El paso recibe el secreto como variable de entorno (\texttt{env: JWT\_SECRET: \$\{\{ secrets.JWT\_SECRET \}\}}) y ejecuta \texttt{echo "El secreto es \$JWT\_SECRET"}. En el log aparece \texttt{El secreto es ***}, ya que GitHub conoce los valores de los secretos que entrega a cada job y los reemplaza por \texttt{***} en cualquier línea del log donde aparezcan. Además, una vez guardado, el valor ya no se puede volver a ver en la interfaz, solo reemplazarlo; y GitHub tampoco entrega los secretos a los workflows que dispara un pull request desde un fork.
+\evidencia{E3}{\texttt{podman ps} y \texttt{podman logs web}}{0,2}
 
-\captura{e17-a-secreto.png}{E17 (a). \emph{Settings → Secrets and variables → Actions}: el secreto \texttt{JWT\_SECRET}, del que solo se ve el nombre.}
+\captura{e3-ps-logs.png}{E3. El contenedor \texttt{web} en ejecución con el puerto \texttt{0.0.0.0:8080->80/tcp}, y los registros de nginx con las peticiones del navegador.}
 
-\captura{e17-b-enmascarado.png}{E17 (b). La ejecución \#14 (pull request \#5), job \texttt{test (17)}: el paso \emph{Intentar imprimir el secreto} muestra \texttt{El secreto es ***}.}
+\evidencia{E4}{La página modificada y la original después de recrear el contenedor}{0,2}
 
-\evidencia{E18}{\texttt{release.yml} y su ejecución}{0,3}
+\captura{e4-paginas.png}{E4. A la izquierda, \texttt{http://localhost:8080} con \emph{Grupo 00}, escrito dentro del contenedor; a la derecha, la página de bienvenida de nginx después de \texttt{podman rm -f web} y del mismo \texttt{podman run}.}
 
-El workflow \texttt{Release} se activa solo con el push de una etiqueta que empiece por \texttt{v}. Además, declara \texttt{permissions: contents: write}, el permiso mínimo para crear una release con el \texttt{GITHUB\_TOKEN} del job, en lugar de dejar los permisos por defecto. Luego, su paso de construcción es \texttt{mvn -B verify}, que ejecuta las 23 pruebas y la verificación de cobertura antes de empaquetar el JAR, así que nunca se publica una versión sin probar. Por último, \texttt{gh release create "\$GITHUB\_REF\_NAME" target/*.jar --generate-notes} crea la release con el nombre de la etiqueta, le adjunta el JAR y genera las notas a partir de los pull requests integrados. El archivo entró a \texttt{main} con el pull request \#5; después, se creó la etiqueta con \texttt{git tag v0.7.0} sobre el merge \texttt{c7f21d4} y se subió con \texttt{git push origin v0.7.0}, lo que disparó la ejecución \#1 de \texttt{Release}, en verde en 25~s.
+\evidencia{E5}{Imagen frente a contenedor, y \texttt{-p 8080:80}}{0,2}
 
-\captura{e18-a-release-yml.png}{E18 (a). \texttt{.github/workflows/release.yml} en el pull request \#5.}
+\textbf{(c) ¿Qué pasó con el cambio?} Se perdió. Al recrear el contenedor, la página volvió a ser la de bienvenida de nginx. El experimento muestra la diferencia entre imagen y contenedor. La imagen \texttt{nginx:alpine} es una plantilla de solo lectura, hecha de capas, que trae Alpine, nginx y su página por defecto. Un contenedor, en cambio, es una instancia en ejecución de esa imagen, que agrega encima de las capas una capa propia de escritura. El \texttt{echo} dentro de \texttt{sh} escribió el nuevo \texttt{index.html} en esa capa del contenedor, sin tocar la imagen. Por eso, \texttt{podman rm -f web} borró el contenedor junto con su capa y el cambio, y el nuevo \texttt{podman run} creó otro contenedor a partir de la misma imagen intacta. En consecuencia, para que un cambio sobreviva hay dos caminos: si es parte de la aplicación, va en la imagen (un \texttt{Dockerfile} que copie la página); y si son datos que cambian, van en un volumen, como en la Parte 3.
 
-\captura{e18-b-release-verde.png}{E18 (b). La ejecución \#1 del workflow \texttt{Release}, en verde, disparada por la etiqueta \texttt{v0.7.0} sobre el commit \texttt{c7f21d4}.}
-
-\evidencia{E19}{Release \texttt{v0.7.0}}{0,3}
-
-La release la publicó \texttt{github-actions}, es decir, el propio workflow, sobre la etiqueta \texttt{v0.7.0}. Las notas, generadas automáticamente, listan los pull requests integrados del laboratorio con su autor. Además, entre los \emph{Assets} está \texttt{Prestamos-00-1.0.jar}, el JAR que construyó el pipeline, junto al código fuente que GitHub agrega a toda release.
-
-\captura{e19-a-release.png}{E19 (a). La release \texttt{v0.7.0} (\emph{Latest}), publicada por \texttt{github-actions}, con las notas generadas a partir de los pull requests.}
-
-\captura{e19-b-assets.png}{E19 (b). Los \emph{Assets} de la release: \texttt{Prestamos-00-1.0.jar} (12,7~KB).}
-
-\evidencia{E20}{¿Entrega continua o despliegue continuo?}{0,2}
-
-\textbf{¿El pipeline hace entrega continua o despliegue continuo?} Hace \textbf{entrega continua}. Cada cambio que llega a \texttt{main} pasa por el pipeline de CI, que lo prueba en Java 17 y 21, verifica la cobertura y construye el JAR, así que \texttt{main} siempre tiene una versión probada y lista para publicar. Sin embargo, la publicación no es automática, porque la decide una persona cuando crea y sube una etiqueta \texttt{v*}. Solo entonces \texttt{release.yml} vuelve a probar, construye y publica la release con el JAR. Además, ``publicar'' aquí significa dejar el JAR disponible para descargar en GitHub, no ponerlo a funcionar en ningún servidor. En el despliegue continuo, en cambio, cada cambio que pasa el pipeline terminaría ejecutándose en producción sin intervención humana.
-
-\textbf{¿Qué falta para desplegar la aplicación automáticamente en un servidor?}
-
+\textbf{(d) ¿Qué significa cada parte de \texttt{-p 8080:80}?} Publica un puerto del contenedor en el equipo anfitrión. El formato es \texttt{anfitrión:contenedor}.
 \begin{itemize}
-  \item \textbf{Algo que ejecutar.} Hoy \texttt{Prestamos-00} es una biblioteca: tiene el dominio y el adaptador HTTP, pero ninguna clase con \texttt{main} ni un servidor que atienda peticiones. Primero habría que exponer los casos de uso, por ejemplo como una API REST, para tener un proceso que arrancar.
-  \item \textbf{Un artefacto desplegable.} En lugar de un JAR suelto, una imagen de contenedor (un \texttt{Dockerfile} que empaquete el JDK y la aplicación) publicada en un registro como GitHub Container Registry. Así el servidor ejecuta exactamente lo que se probó, sin depender de lo que tenga instalado.
-  \item \textbf{Un destino y credenciales.} Un servidor o servicio en la nube donde correr el contenedor, y los secretos para llegar a él (llaves SSH, tokens del proveedor) guardados como secretos de GitHub, con el mismo cuidado que \texttt{JWT\_SECRET}. Los \emph{environments} de GitHub permiten además separar, por ejemplo, pruebas de producción.
-  \item \textbf{Un job de despliegue.} Un job con \texttt{needs} sobre \texttt{test} y \texttt{build} que, en cada push a \texttt{main}, publique la imagen y la ponga a correr en el servidor, seguido de una verificación de salud y de una forma de volver a la versión anterior si algo falla.
+  \item \texttt{-p} (\texttt{-{}-publish}) pide reenviar un puerto del anfitrión hacia el contenedor. Sin él, nginx escucha dentro del contenedor, en su propia red aislada, y no se puede abrir desde el navegador.
+  \item \texttt{8080}, a la izquierda, es el puerto del anfitrión: el que se abre en \texttt{http://localhost:8080}. Como no se indica una IP, escucha en todas las interfaces (\texttt{0.0.0.0}), así que otro equipo de la red también podría entrar. Además, con Podman sin root no se pueden usar puertos menores que 1024 en el anfitrión, lo que es otra razón para usar 8080 y no 80.
+  \item \texttt{80}, a la derecha, es el puerto dentro del contenedor, donde nginx escucha por defecto.
 \end{itemize}
 
-Ese es, justamente, el trabajo con contenedores del Laboratorio 8 y del Prototipo 3. En otras palabras, con la imagen y el job de despliegue, el mismo pipeline pasaría de entrega continua a despliegue continuo.
+\section*{Parte 2. La imagen del backend}
+
+\textbf{El backend.} El proyecto de los laboratorios 6 y 7, \texttt{Prestamos-00}, era solo el dominio del préstamo de equipos y un adaptador HTTP, sin servidor ni base de datos. Para este laboratorio pasó a ser \texttt{prestamos-api}, una API Spring Boot 4 en Java con tres capas. Primero, el dominio, que no cambió. Segundo, \texttt{data}, con los adaptadores JPA que cumplen los contratos del dominio con H2 o PostgreSQL. Tercero, \texttt{api}, con los controladores REST, el inicio de sesión con JWT firmado con \texttt{JWT\_SECRET} y el endpoint de salud. Si no se define \texttt{SPRING\_DATASOURCE\_URL}, la API usa H2 en memoria, que es lo que se usa en esta parte. Las pruebas pasaron de 23 a 33, con las de la API sobre MockMvc, y siguen cumpliendo las metas de cobertura.
+
+\textbf{Maven en lugar de Gradle.} El proyecto usa Maven, así que, frente al \texttt{Dockerfile} del enunciado, cambian dos líneas. La primera construye con el wrapper \texttt{./mvnw -B package -DskipTests} en lugar de \texttt{./gradlew bootJar}. La segunda copia el JAR desde \texttt{target/} en lugar de \texttt{build/libs/}. Del mismo modo, el \texttt{.dockerignore} excluye \texttt{target/} en lugar de \texttt{build/} y \texttt{.gradle/}, y también el informe, los workflows y los PDF, que no hacen falta para construir.
+
+\evidencia{E6}{\texttt{Dockerfile} y \texttt{.dockerignore} en el repositorio}{0,3}
+
+\captura{e6-a-dockerfile.png}{E6 (a). El \texttt{Dockerfile} de dos etapas en el repositorio.}
+
+\captura{e6-b-dockerignore.png}{E6 (b). El \texttt{.dockerignore}.}
+
+\evidencia{E7}{Construcción, contenedor en ejecución y salud}{0,3}
+
+\begin{lstlisting}
+podman build -t prestamos-api:0.8.0 .
+podman run -d -p 8080:8080 --name api -e JWT_SECRET=<valor-de-prueba> prestamos-api:0.8.0
+curl -i http://localhost:8080/api/v1/salud
+\end{lstlisting}
+
+\captura{e7-a-build.png}{E7 (a). El final de \texttt{podman build}: \texttt{BUILD SUCCESS} de Maven en la etapa 1 y la etapa 2 con el JRE.}
+
+\captura{e7-b-salud.png}{E7 (b). \texttt{podman ps} con el contenedor \texttt{api} y \texttt{curl -i} con \texttt{HTTP/1.1 200} y \texttt{\{"estado":"ok"\}}.}
+
+\evidencia{E8}{Tamaño de las dos imágenes}{0,3}
+
+\captura{e8-images.png}{E8. \texttt{podman images}: \texttt{prestamos-api:0.8.0} y \texttt{prestamos-api:simple}.}
+
+\pendiente{tamaños: 0.8.0 = ? MB, simple = ? MB}
+
+\textbf{Explicación de la diferencia.} En una construcción de varias etapas, la imagen final es solo la última etapa: de la etapa \texttt{build} no queda nada más que lo que se copia con \texttt{COPY -{}-from=build}, que es el JAR. Por eso, la imagen \texttt{simple} carga con cuatro cosas que la de dos etapas no tiene:
+\begin{itemize}
+  \item \textbf{El JDK completo en lugar del JRE.} El JDK trae el compilador \texttt{javac}, \texttt{jlink}, \texttt{jshell}, las herramientas de diagnóstico y los módulos para compilar. Para ejecutar el JAR solo hace falta el JRE, que es mucho más pequeño.
+  \item \textbf{La caché de Maven.} \texttt{./mvnw package} descarga a \texttt{/root/.m2} la distribución de Maven y todas las dependencias y plugins del proyecto (Spring Boot, Hibernate, H2, el driver de PostgreSQL, JUnit, Mockito, JaCoCo\ldots), incluidas las de las pruebas, que la aplicación nunca usa.
+  \item \textbf{El código fuente y \texttt{target/}.} Quedan \texttt{src/}, el \texttt{pom.xml} y toda la carpeta \texttt{target/}, con las clases compiladas, las de las pruebas y el JAR, además de la copia \texttt{app.jar}.
+  \item \textbf{Las capas intermedias.} Cada instrucción del \texttt{Dockerfile} es una capa, y lo que una capa agrega no se libera aunque una capa posterior lo borre.
+\end{itemize}
+Una imagen más pequeña se descarga y arranca más rápido en cada servidor y en cada ejecución del pipeline, ocupa menos en el registro y, sobre todo, tiene menos superficie de ataque: un atacante que entre a un contenedor sin compilador, sin Maven y sin el código fuente tiene menos herramientas y menos información a mano.
+
+\evidencia{E9}{Caché de capas, reordenamiento y \texttt{whoami}}{0,3}
+
+\textbf{(e) Caché de capas.} Se cambió una línea de código (\pendiente{qué línea}) y se volvió a construir. Cada instrucción del \texttt{Dockerfile} produce una capa, y el motor reutiliza una capa si la instrucción y lo que ella recibe no cambiaron desde la construcción anterior; en el momento en que una capa cambia, todas las siguientes de esa etapa se vuelven a construir. Con Podman, la reutilización se anuncia con \texttt{-{}-> Using cache} en lugar del \texttt{CACHED} de Docker.
+\begin{itemize}
+  \item \textbf{Salen de la caché} los \texttt{FROM} y \texttt{WORKDIR} de las dos etapas y el \texttt{RUN useradd} de la segunda, porque no dependen del código.
+  \item \textbf{Se repiten} el \texttt{COPY . .}, porque cambió un archivo de \texttt{src/} y con él el contenido copiado; el \texttt{RUN ./mvnw package}, que vuelve a descargar Maven y todas las dependencias y a compilar desde cero; y, en la segunda etapa, el \texttt{COPY -{}-from=build} y lo que sigue, porque el JAR es otro.
+\end{itemize}
+
+\textbf{Reordenamiento propuesto.} El problema es que \texttt{COPY . .} mezcla en una sola capa lo que cambia poco (el \texttt{pom.xml}, que define las dependencias) con lo que cambia en cada commit (\texttt{src/}). La solución es copiar primero solo lo necesario para descargar las dependencias, descargarlas en una capa propia, y copiar el código después:
+
+\begin{lstlisting}
+FROM docker.io/library/eclipse-temurin:21-jdk AS build
+WORKDIR /app
+COPY mvnw pom.xml ./
+COPY .mvn .mvn
+RUN chmod +x mvnw && ./mvnw -B dependency:go-offline   # capa que solo cambia con el pom.xml
+COPY src src
+RUN ./mvnw -B -o package -DskipTests                   # -o: sin red, todo esta en la capa anterior
+\end{lstlisting}
+
+Así, un cambio en \texttt{src/} solo invalida las dos últimas capas, y la de dependencias sale de la caché mientras el \texttt{pom.xml} no cambie. Una alternativa es montar una caché para \texttt{/root/.m2} con \texttt{RUN -{}-mount=type=cache,target=/root/.m2 ./mvnw \ldots}, que se conserva entre construcciones sin entrar a ninguna capa de la imagen.
+
+\captura{e9-a-cache.png}{E9 (a). La reconstrucción después del cambio: \texttt{Using cache} en \texttt{FROM}, \texttt{WORKDIR} y \texttt{useradd}, y \texttt{COPY . .} y \texttt{./mvnw package} ejecutándose de nuevo.}
+
+\textbf{(f) \texttt{whoami}.} \texttt{podman exec api whoami} responde \texttt{app}, el usuario de sistema con UID 1001 que crea el \texttt{Dockerfile} con \texttt{useradd} y que activa \texttt{USER app}. Es mejor que no sea \texttt{root} por el principio de mínimo privilegio. La API solo necesita leer \texttt{app.jar} y escuchar en el puerto 8080, mayor que 1024, así que no necesita ningún permiso de administrador. Si alguien lograra ejecutar código a través de una vulnerabilidad de la API o de una dependencia, como root podría modificar cualquier archivo del contenedor, instalar herramientas o leer y alterar lo montado desde el anfitrión, y en Docker, donde el UID 0 del contenedor es el mismo \texttt{root} del anfitrión, una falla del aislamiento lo convertiría en administrador del equipo. Como \texttt{app}, en cambio, no puede escribir fuera de lo que le pertenece. Con Podman sin root hay además una segunda barrera, porque el \texttt{root} del contenedor corresponde al usuario normal del anfitrión; aun así, no ejecutar como root dentro del contenedor sigue siendo la primera defensa, y es la que funciona igual en cualquier motor donde se despliegue la imagen.
+
+\captura{e9-b-whoami.png}{E9 (b). \texttt{podman exec api whoami} responde \texttt{app}.}
+
+\section*{Parte 3. Volúmenes y redes}
+
+\begin{lstlisting}
+podman network create red-lab
+podman volume create datos-lab
+podman run -d --name pg --network red-lab -e POSTGRES_PASSWORD=clave-lab \
+  -v datos-lab:/var/lib/postgresql/data docker.io/library/postgres:17
+podman exec -it pg psql -U postgres \
+  -c "CREATE TABLE equipo(id int, nombre text); INSERT INTO equipo VALUES (1, 'Portatil');"
+\end{lstlisting}
+
+\evidencia{E10}{Datos intactos después de recrear el contenedor con el volumen}{0,2}
+
+\captura{e10-con-volumen.png}{E10. Después de \texttt{podman rm -f pg} y del mismo \texttt{podman run}, \texttt{SELECT * FROM equipo;} devuelve la fila \texttt{1 | Portatil}.}
+
+\textbf{¿Siguen los datos? ¿Por qué?} Sí. PostgreSQL guarda sus datos en \path{/var/lib/postgresql/data}, y con la opción \texttt{-v}, que monta \texttt{datos-lab} en esa ruta, la carpeta no está en la capa de escritura del contenedor sino en el volumen \texttt{datos-lab}, que el motor administra aparte y que tiene un ciclo de vida propio. \texttt{podman rm -f pg} borró el contenedor, pero no el volumen. El nuevo contenedor montó el mismo volumen en la misma ruta, así que PostgreSQL encontró su base de datos ya inicializada, con la tabla \texttt{equipo} y su fila.
+
+\evidencia{E11}{El mismo experimento sin volumen}{0,2}
+
+\captura{e11-sin-volumen.png}{E11. Sin \texttt{-v}: después de recrear el contenedor, \texttt{SELECT * FROM equipo;} responde \texttt{relation "equipo" does not exist}.}
+
+\textbf{Comparación.} Sin \texttt{-v}, la tabla desaparece al recrear el contenedor. Hay un detalle: la imagen \texttt{postgres} declara \texttt{VOLUME /var/lib/postgresql/data}, así que, aun sin \texttt{-v}, el motor crea para cada contenedor un volumen \emph{anónimo}, con un nombre aleatorio. \texttt{podman rm -f} no borra ese volumen (haría falta \texttt{-{}-volumes}), pero el contenedor nuevo no lo vuelve a usar, sino que crea otro anónimo y vacío, en el que PostgreSQL inicializa una base nueva. Los datos, por tanto, no se borraron, pero quedaron huérfanos en un volumen que ningún contenedor monta y que hay que limpiar con \texttt{podman volume prune}. Esa es la diferencia práctica: un volumen con nombre es una forma explícita de decir ``estos datos son los mismos de un contenedor al siguiente''.
+
+\evidencia{E12}{\texttt{pg\_isready -h pg} desde otro contenedor}{0,2}
+
+\captura{e12-pg-isready.png}{E12. \texttt{podman run -{}-rm -{}-network red-lab docker.io/library/postgres:17 pg\_isready -h pg} responde \texttt{pg:5432 - accepting connections}.}
+
+\textbf{¿Por qué funciona \texttt{pg} como nombre de servidor y no \texttt{localhost}?} Porque cada contenedor tiene su propia pila de red, con sus propias interfaces y su propio \texttt{localhost}. Dentro del segundo contenedor, \texttt{localhost} es ese mismo contenedor, donde no hay ningún PostgreSQL escuchando, así que \texttt{pg\_isready -h localhost} respondería \texttt{no response}. En cambio, los dos contenedores están conectados a la red \texttt{red-lab}, creada por el usuario, y en ese tipo de red el motor ofrece un servidor DNS interno (en Podman, \texttt{aardvark-dns}; en Docker, el que responde en \texttt{127.0.0.11}) que resuelve el nombre de cada contenedor a la IP que tiene en esa red. Por eso, \texttt{pg} se traduce en la IP del contenedor de la base de datos. Esta resolución por nombre solo existe en redes creadas por el usuario; en la red por defecto no hay DNS. Es lo mismo que hace Compose en la Parte 4, donde la API llega a la base de datos como \texttt{db}, el nombre del servicio.
+
+Al terminar se limpió lo creado con \texttt{podman rm -f pg}, \texttt{podman volume rm datos-lab} y \texttt{podman network rm red-lab}.
+
+\section*{Parte 4. Docker Compose}
+
+El \texttt{compose.yaml} es el del enunciado con dos ajustes. Primero, las imágenes van con su nombre completo, por la razón explicada al inicio. Segundo, no hizo falta cambiar las variables de la API, porque Spring Boot ya lee \texttt{SPRING\_DATASOURCE\_URL}, \texttt{\_USERNAME} y \texttt{\_PASSWORD}, y la API lee \texttt{JWT\_SECRET}. El \texttt{.gitignore} ya excluía \texttt{.env} y cualquier \texttt{.env.*} desde el Laboratorio 5, salvo \texttt{.env.example}.
+
+\evidencia{E13}{\texttt{compose.yaml}, \texttt{.env.example} y \texttt{.gitignore}}{0,25}
+
+\captura{e13-a-compose.png}{E13 (a). El \texttt{compose.yaml}, con los servicios \texttt{db}, \texttt{api} y \texttt{adminer} y el volumen \texttt{datos-db}.}
+
+\captura{e13-b-env.png}{E13 (b). El \texttt{.env.example}, con valores ficticios, y la línea \texttt{.env} del \texttt{.gitignore}.}
+
+\evidencia{E14}{\texttt{podman compose ps} con \texttt{db} saludable}{0,25}
+
+\captura{e14-compose-ps.png}{E14. \texttt{podman compose ps}: \texttt{db} en \texttt{Up (healthy)}, y \texttt{api} y \texttt{adminer} en \texttt{Up}.}
+
+\evidencia{E15}{Inicio de sesión, creación del préstamo y registro en Adminer}{0,3}
+
+El flujo principal de la API es registrar un usuario, iniciar sesión para obtener el JWT y, con él, solicitar un equipo. En Postman, la petición de inicio de sesión guarda el token en una variable de la colección, y la de \texttt{POST /api/v1/prestamos} lo envía en el header \texttt{Authorization: Bearer}.
+
+\captura{e15-a-login.png}{E15 (a). Postman: \texttt{POST /api/v1/auth/login} responde \texttt{200} con el token.}
+
+\captura{e15-b-prestamo.png}{E15 (b). Postman: \texttt{POST /api/v1/prestamos} con \texttt{\{"equipoId": 1\}} responde \texttt{201 Created} con el préstamo en estado \texttt{PENDIENTE}.}
+
+\captura{e15-c-adminer.png}{E15 (c). Adminer en \texttt{http://localhost:8081} (sistema PostgreSQL, servidor \texttt{db}, base \texttt{prestamos}): la tabla \texttt{prestamo} con el registro creado.}
+
+\evidencia{E16}{Diferencia entre \texttt{down} y \texttt{down -v}}{0,3}
+
+\captura{e16-a-down.png}{E16 (a). Después de \texttt{podman compose down} y \texttt{podman compose up -d}, el préstamo sigue en la tabla \texttt{prestamo}.}
+
+\captura{e16-b-down-v.png}{E16 (b). Después de \texttt{podman compose down -v} y \texttt{podman compose up -d}, la tabla \texttt{prestamo} está vacía.}
+
+\textbf{Explicación.} \texttt{podman compose down} detiene y borra los contenedores y la red del proyecto, pero no los volúmenes con nombre. El volumen \texttt{datos-db} (que el motor llama \texttt{lab8-ingesoft2\_datos-db}, con el nombre del proyecto como prefijo) siguió existiendo, y al volver a levantar, el nuevo contenedor \texttt{db} lo montó con la base de datos intacta, así que el usuario y el préstamo seguían ahí. \texttt{down -v}, en cambio, borra también los volúmenes que declara el \texttt{compose.yaml}. Al levantar de nuevo, PostgreSQL encontró la carpeta de datos vacía y volvió a inicializar la base \texttt{prestamos} desde cero, y la API creó las tablas otra vez y volvió a cargar los cuatro equipos iniciales, porque la tabla \texttt{equipo} estaba vacía. Los usuarios y los préstamos, en cambio, se perdieron, y hubo que registrarse de nuevo. Por eso, \texttt{down} es la forma normal de apagar el entorno, y \texttt{down -v} se usa a propósito, para empezar con una base de datos limpia.
+
+\evidencia{E17}{README con las instrucciones de Compose}{0,2}
+
+El \texttt{README} explica cómo levantar el proyecto sin instalar Java, Maven ni PostgreSQL: clonar el repositorio, copiar \texttt{.env.example} a \texttt{.env}, cambiar los valores y ejecutar \texttt{docker compose up -d -{}-build}, o lo mismo con \texttt{podman}. Además, lista los servicios y sus direcciones, las variables de entorno y los endpoints de la API, con un ejemplo en curl.
+
+\captura{e17-readme.png}{E17. La sección \emph{Ejecutar con Docker Compose} del \texttt{README} en GitHub.}
+
+\section*{Parte 5. La imagen en el pipeline}
+
+El workflow \texttt{.github/workflows/imagen.yml} es el del enunciado, con \texttt{context: .}, porque el backend está en la raíz del repositorio, y con un nombre para cada paso. Se suma a los dos workflows del Laboratorio 7, que siguen en el repositorio: \texttt{ci.yml}, que prueba cada push y cada pull request, y \texttt{release.yml}, que con la misma etiqueta publica la release con el JAR. En GitHub Actions la imagen se construye con Docker, ya que el runner lo trae instalado, lo que de paso confirma que el \texttt{Dockerfile} funciona igual con los dos motores.
+
+\evidencia{E18}{\texttt{imagen.yml} y su ejecución en verde}{0,3}
+
+\captura{e18-a-imagen-yml.png}{E18 (a). \texttt{.github/workflows/imagen.yml} en el repositorio.}
+
+\captura{e18-b-verde.png}{E18 (b). La ejecución del workflow \texttt{Imagen} disparada por la etiqueta \texttt{v0.8.0}, en verde.}
+
+\evidencia{E19}{El paquete en GitHub y la imagen descargada}{0,4}
+
+\captura{e19-a-paquete.png}{E19 (a). El paquete \texttt{lab8-ingesoft2}, público, con las etiquetas \texttt{v0.8.0} y \texttt{latest}.}
+
+\captura{e19-b-run.png}{E19 (b). Después de borrar las imágenes locales con \texttt{podman rmi}, \texttt{podman run -p 8080:8080 \imagen:v0.8.0} descarga la imagen publicada, y \texttt{curl} al endpoint de salud responde \texttt{200}.}
+
+\evidencia{E20}{Las dos etiquetas y el despliegue}{0,3}
+
+\textbf{¿Por qué se publica la imagen con dos etiquetas?} Porque cumplen funciones distintas. Una etiqueta es solo un nombre que apunta a una imagen, y el mismo build recibe los dos nombres. \texttt{v0.8.0} es la etiqueta de la versión: identifica exactamente el código de la etiqueta de Git \texttt{v0.8.0}, y por convención no se vuelve a mover, así que sirve para saber qué está corriendo, para reproducirlo y para volver atrás. \texttt{latest}, en cambio, es un puntero móvil que cada nueva versión reescribe; es la que se descarga cuando no se indica etiqueta (\texttt{podman run \imagen}), así que sirve para probar ``la más reciente'' sin saber su número.
+
+\textbf{¿Cuál usaría para desplegar en producción y por qué?} La de la versión, \texttt{v0.8.0}, o mejor aún su \emph{digest} (\texttt{@sha256:\ldots}), que es inmutable incluso si alguien vuelve a subir la etiqueta. Con \texttt{latest}, lo que corre en producción depende del momento en que cada servidor descargó la imagen: dos réplicas pueden quedar con versiones distintas, un reinicio puede traer sin aviso una versión que nadie aprobó, no se sabe qué versión está desplegada, y volver atrás no es posible, porque \texttt{latest} ya no apunta a la anterior. Con la etiqueta de versión, en cambio, el despliegue es explícito y repetible, y volver atrás es desplegar \texttt{v0.7.x}.
+
+\textbf{¿Qué le falta al pipeline para desplegar automáticamente la imagen en un servidor?}
+\begin{itemize}
+  \item \textbf{Un destino.} Un servidor o servicio que ejecute contenedores, por ejemplo una máquina virtual con Podman o Docker, un servicio administrado como Cloud Run o Azure Container Apps, o un clúster de Kubernetes, con una base de datos PostgreSQL de producción.
+  \item \textbf{Credenciales del destino y configuración de producción.} La llave SSH o el token del proveedor, y los valores reales de \texttt{DB\_PASSWORD} y \texttt{JWT\_SECRET}, guardados como secretos de GitHub, idealmente en un \emph{environment} \texttt{produccion} que exija aprobación, y nunca en el repositorio ni en la imagen.
+  \item \textbf{Un job de despliegue.} Con \texttt{needs: imagen}, que le diga al destino que use la nueva etiqueta, por ejemplo por SSH con \texttt{podman pull} y \texttt{podman compose up -d}, o con la acción del proveedor.
+  \item \textbf{Que la imagen se publique solo si las pruebas pasan.} Hoy \texttt{imagen.yml} construye con \texttt{-DskipTests} y no espera a ningún otro workflow; antes de desplegar automáticamente, debería ejecutar \texttt{mvn -B verify} en un job previo, como ya hace \texttt{release.yml}.
+  \item \textbf{Verificación y vuelta atrás.} Consultar \texttt{/api/v1/salud} después de desplegar y, si no responde, volver a la etiqueta anterior. Además, cambios de esquema controlados con migraciones (por ejemplo Flyway) en lugar de \texttt{ddl-auto=update}.
+\end{itemize}
+Con esas piezas, que se completan en el Prototipo 3, el pipeline pasaría de publicar la imagen (entrega continua) a ponerla a correr en el servidor sin intervención (despliegue continuo).
 
 \section*{Entrega}
 
@@ -291,13 +326,14 @@ El repositorio público \url{\repo} contiene:
 
 \begin{description}
   \raggedright
-  \item[\texttt{pom.xml} y \texttt{src/}.] El proyecto Maven \texttt{Prestamos-00} del Laboratorio 6, con sus 23 pruebas y las metas de cobertura, entre ellas la puerta de calidad de 80~\% de líneas.
-  \item[\texttt{.github/workflows/ci.yml}.] El pipeline de integración continua: el job \texttt{test} en matriz con Java 17 y 21, con caché de Maven y los reportes como artefactos, y el job \texttt{build}, que publica el JAR como \texttt{aplicacion}.
-  \item[\texttt{.github/workflows/release.yml}.] La entrega continua: con cada etiqueta \texttt{v*}, prueba, construye y publica una release con el JAR, como \texttt{v0.7.0}.
-  \item[El historial de commits.] Los commits del Laboratorio 6, incluidos los de cada ciclo de TDD, y encima los de este laboratorio, integrados a \texttt{main} mediante los pull requests \#1, \#2, \#4 y \#5, protegidos por el ruleset.
+  \item[\texttt{pom.xml}, \texttt{mvnw} y \texttt{src/}.] El proyecto Maven \texttt{prestamos-api}: el dominio de \texttt{Prestamos-00}, los adaptadores JPA y la API Spring Boot, con sus 33 pruebas y las metas de cobertura.
+  \item[\texttt{Dockerfile}, \texttt{Dockerfile.simple} y \texttt{.dockerignore}.] La imagen de la API en dos etapas, que se ejecuta como \texttt{app}, y la de una sola etapa para comparar tamaños.
+  \item[\texttt{compose.yaml} y \texttt{.env.example}.] La API, PostgreSQL y Adminer con un solo comando.
+  \item[\texttt{.github/workflows/}.] \texttt{ci.yml} y \texttt{release.yml}, del Laboratorio 7, e \texttt{imagen.yml}, que publica la imagen en \texttt{\imagen} con cada etiqueta \texttt{v*}.
+  \item[El historial de commits.] Los commits de los laboratorios 6 y 7, incluidos los de cada ciclo de TDD, y encima los de este laboratorio.
   \item[\texttt{docs/informe.pdf}.] Este informe, cuya fuente está en \texttt{latex/}.
 \end{description}
 
-Todos los workflows y sus ejecuciones se pueden ver en la pestaña Actions del repositorio.
+Ningún archivo \texttt{.env}, contraseña real ni llave privada está en el repositorio ni en este informe: los valores que aparecen son de prueba.
 
 \end{document}

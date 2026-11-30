@@ -1,0 +1,10 @@
+# .dockerignore: lo que NO se copia a la imagen
+target/
+.git/
+.env
+*.p12
+# Lo que no hace falta para construir la API: el informe, los workflows y los PDF
+latex/
+docs/
+.github/
+*.pdf

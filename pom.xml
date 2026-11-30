@@ -4,56 +4,80 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
-  <groupId>co.edu.unal.lab6</groupId>
-  <artifactId>Prestamos-00</artifactId>
-  <version>1.0</version>
-  <name>Prestamos-00</name>
-  <description>Préstamo de equipos: pruebas unitarias, TDD, dobles, integración y cobertura</description>
+  <!-- Laboratorio 8: Spring Boot administra las versiones de sus dependencias y empaqueta el JAR ejecutable -->
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.1.2</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>co.edu.unal.lab8</groupId>
+  <artifactId>prestamos-api</artifactId>
+  <version>0.8.0</version>
+  <name>prestamos-api</name>
+  <description>Préstamo de equipos: el dominio de Prestamos-00 servido como API REST con PostgreSQL</description>
 
   <properties>
-    <maven.compiler.release>17</maven.compiler.release>
+    <java.version>17</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <!-- Puerta de calidad del Laboratorio 7: cobertura mínima de líneas de todo el proyecto -->
     <cobertura.minima>0.80</cobertura.minima>
   </properties>
 
-  <dependencyManagement>
-    <dependencies>
-      <dependency>
-        <groupId>org.junit</groupId>
-        <artifactId>junit-bom</artifactId>
-        <version>5.14.2</version>
-        <type>pom</type>
-        <scope>import</scope>
-      </dependency>
-    </dependencies>
-  </dependencyManagement>
-
   <dependencies>
-    <!-- (3) Conversión de JSON. El cliente HTTP es java.net.http.HttpClient, del JDK -->
+    <!-- API REST, persistencia, validación y seguridad con JWT -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-webmvc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-data-jpa</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+    </dependency>
+    <!-- Bases de datos: H2 en memoria por defecto y PostgreSQL con Docker Compose -->
+    <dependency>
+      <groupId>com.h2database</groupId>
+      <artifactId>h2</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+    <!-- (3) Conversión de JSON del adaptador HTTP. El cliente HTTP es java.net.http.HttpClient, del JDK -->
     <dependency>
       <groupId>com.google.code.gson</groupId>
       <artifactId>gson</artifactId>
-      <version>2.13.2</version>
     </dependency>
 
-    <!-- (1) Framework de pruebas -->
+    <!-- (1) Framework de pruebas, (2) dobles de prueba y pruebas de la API con MockMvc -->
     <dependency>
-      <groupId>org.junit.jupiter</groupId>
-      <artifactId>junit-jupiter</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <!-- (2) Dobles de prueba -->
-    <dependency>
-      <groupId>org.mockito</groupId>
-      <artifactId>mockito-core</artifactId>
-      <version>5.20.0</version>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
-      <groupId>org.mockito</groupId>
-      <artifactId>mockito-junit-jupiter</artifactId>
-      <version>5.20.0</version>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-webmvc-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-test</artifactId>
       <scope>test</scope>
     </dependency>
     <!-- (4) Servidor HTTP de prueba local -->
@@ -67,6 +91,11 @@
 
   <build>
     <plugins>
+      <!-- Empaqueta target/prestamos-api-0.8.0.jar, ejecutable con java -jar -->
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
       <!-- Deja en la propiedad org.mockito:mockito-core:jar la ruta del jar, para cargarlo como agente -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

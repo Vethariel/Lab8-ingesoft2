@@ -19,7 +19,7 @@ target/
 *.class
 
 # Enunciado del laboratorio: se queda en local
-/Laboratorio7 CICD.pdf
+/Laboratorio8_Docker.pdf
 /enunciado.txt
 
 # PDFs. El único que entra al repositorio es el informe compilado.
